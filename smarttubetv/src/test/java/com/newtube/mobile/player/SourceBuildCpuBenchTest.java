@@ -37,11 +37,11 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * NEWTUBE(open-cpu): offline micro-benchmark of the app-side DASH source build that sits between
+ * ITUBE(open-cpu): offline micro-benchmark of the app-side DASH source build that sits between
  * the {@code info} and {@code prepare} NetPath milestones: generated MPD, media3's parse, and the
- * MediaSource. Opt-in (skipped unless NEWTUBE_BENCH_DIR names a directory of /player JSON
+ * MediaSource. Opt-in (skipped unless ITUBE_BENCH_DIR names a directory of /player JSON
  * fixtures). Writes a canonical dump of the resulting manifest per fixture to
- * $NEWTUBE_BENCH_DIR/out/NAME.app.LABEL.txt so two builds can be diffed.
+ * $ITUBE_BENCH_DIR/out/NAME.app.LABEL.txt so two builds can be diffed.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, manifest = Config.NONE, application = Application.class)
@@ -52,12 +52,12 @@ public class SourceBuildCpuBenchTest {
 
     @Test
     public void benchmark() throws Exception {
-        String dirName = System.getenv("NEWTUBE_BENCH_DIR");
-        Assume.assumeTrue("set NEWTUBE_BENCH_DIR to run", dirName != null);
-        String label = System.getenv("NEWTUBE_BENCH_LABEL");
+        String dirName = System.getenv("ITUBE_BENCH_DIR");
+        Assume.assumeTrue("set ITUBE_BENCH_DIR to run", dirName != null);
+        String label = System.getenv("ITUBE_BENCH_LABEL");
         label = label != null ? label : "run";
-        int warmup = Integer.parseInt(envOr("NEWTUBE_BENCH_WARMUP", "200"));
-        int iterations = Integer.parseInt(envOr("NEWTUBE_BENCH_ITER", "200"));
+        int warmup = Integer.parseInt(envOr("ITUBE_BENCH_WARMUP", "200"));
+        int iterations = Integer.parseInt(envOr("ITUBE_BENCH_ITER", "200"));
         File dir = new File(dirName);
         File outDir = new File(dir, "out");
         outDir.mkdirs();

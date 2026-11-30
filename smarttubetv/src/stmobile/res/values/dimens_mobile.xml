@@ -8,10 +8,24 @@
     <dimen name="mobile_card_target_width">168dp</dimen>
     <dimen name="mobile_card_spacing">8dp</dimen>
     <dimen name="mobile_card_corner_radius">12dp</dimen>
+    <!-- Full-bleed edge-to-edge feed thumbnails on portrait phones (overridden in land/sw600dp). -->
+    <dimen name="mobile_feed_card_horizontal_margin">0dp</dimen>
+    <dimen name="mobile_feed_card_corner_radius">0dp</dimen>
+    <dimen name="mobile_feed_grid_padding_horizontal">0dp</dimen>
     <!-- Channel avatar on Home/Subscriptions cards (YouTube's 36 dp). -->
     <dimen name="mobile_card_avatar_size">36dp</dimen>
     <!-- Standard phone toolbar height (actionBarSize). -->
     <dimen name="mobile_title_bar_height">56dp</dimen>
+    <!-- iOS YouTube-style compact browse top bar, capsule category chips, and floating bottom pill -->
+    <dimen name="mobile_browse_title_bar_height">50dp</dimen>
+    <dimen name="mobile_chip_height">34dp</dimen>
+    <dimen name="mobile_chip_corner_radius">17dp</dimen>
+    <dimen name="mobile_chip_gap">6dp</dimen>
+    <dimen name="mobile_chip_strip_vertical_padding">6dp</dimen>
+    <dimen name="mobile_browse_header_height">96dp</dimen>
+    <dimen name="mobile_bottom_nav_height">56dp</dimen>
+    <dimen name="mobile_bottom_nav_icon_size">22dp</dimen>
+    <dimen name="mobile_floating_nav_bottom_clearance">104dp</dimen>
     <!-- MobileAppDialogActivity: a sheet on a wide (landscape) window stops at Material's 640dp
          and centres; its title lines up with the rows (16dp) or sits 4dp after the back arrow. -->
     <dimen name="mobile_sheet_max_width">640dp</dimen>

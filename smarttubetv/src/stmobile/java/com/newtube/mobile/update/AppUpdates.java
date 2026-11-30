@@ -52,7 +52,7 @@ import java.util.List;
  */
 public final class AppUpdates implements AppUpdateCheckerListener {
     private static final String TAG = "AppUpdates";
-    private static final String PREFS = "newtube_app_updates";
+    private static final String PREFS = "itube_app_updates";
     /** A newer version a check found, so the You tab keeps offering it across launches. */
     private static final String KEY_KNOWN_CODE = "known_version_code";
     private static final String KEY_KNOWN_NAME = "known_version_name";

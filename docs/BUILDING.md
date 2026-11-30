@@ -1,47 +1,37 @@
-# Building NewTube
+# Building iTube
 
-Requirements: JDK 17 and Android SDK 37 (the app runs on Android 7 / API 24 and later).
-Point `local.properties` at your SDK (`sdk.dir=...`), and clone with submodules:
+## Requirements
+- **JDK 17+** and **Android SDK 37** (app targets Android 7.0+ / API 24)
+- `local.properties` pointing to your SDK (`sdk.dir=...`)
 
-```bash
-git clone --recurse-submodules https://github.com/aleixrodriala/newtube.git
-```
+## Clone & Build
 
-`MediaServiceCore` and `SharedModules` are NewTube's forks of SmartTube's modules
-(`upstream` = yuliskov/<name>).
+```sh
+git clone --recurse-submodules https://github.com/ssd-Ind/iTube.git
+cd iTube
 
-```bash
-# Debug APK (use this for testing on a device)
+# Debug APK
 ./gradlew :smarttubetv:assembleStmobileDebug
 
-# Signed distribution build (needs the private keystore.properties)
+# Signed release APKs (uses keystore/itube-release.jks or keystore.properties)
 ./gradlew :smarttubetv:assembleStmobileRelease
-
-# Output, per ABI plus universal:
-#   smarttubetv/build/outputs/renamed_apks/stmobileDebug/
-#   smarttubetv/build/outputs/renamed_apks/stmobileRelease/
 ```
 
-Install on a connected device, always naming the device:
+Exported release APKs are written to `smarttubetv/build/outputs/renamed_apks/stmobileRelease/`:
+- `iTube_<version>_arm64-v8a.apk`
+- `iTube_<version>_armeabi-v7a.apk`
+- `iTube_<version>_universal.apk`
+- `iTube_<version>_x86.apk`
 
-```bash
-adb -s DEVICE_SERIAL install -r smarttubetv/build/outputs/renamed_apks/stmobileDebug/NewTube_<version>_universal.apk
+## Install & Test
+
+```sh
+adb install -r smarttubetv/build/outputs/renamed_apks/stmobileRelease/iTube_1.17.1_arm64-v8a.apk
 ```
 
-On an x86_64 emulator, add `-PemulatorAbi` so Cronet and J2V8 run natively.
+Debug builds append `.debug` to `com.itube.android`, so they can be installed side by side with a release build. On `x86_64` emulators, add `-PemulatorAbi`.
 
-Without the private signing key, debug builds use a separate `.debug` application ID, so
-they install next to a release build. Never uninstall a daily-driver install to work
-around a signature mismatch: you would lose its data.
-
-## Where things are
-
-- `smarttubetv/src/stmobile/`: the phone interface (Android Views + Material Components)
-  and the Media3 player.
-- `common/`: SmartTube's presenters, settings and account plumbing, shared with the phone UI.
-- `docs/mobile-port/STATUS.md` and `HANDOFF.md`: current state and the deep context behind
-  the player and network stack. Read HANDOFF before touching either.
-- `docs/releases/`: what each release shipped and how it was checked.
-
-The TV flavors were removed in the phone-only port. The pre-port source is kept at the
-`tv-legacy` tag and in the `upstream` remote (yuliskov/SmartTube).
+## Key Directories
+- `smarttubetv/src/stmobile/`: Touch UI, iOS-inspired browse layout, adaptive icon, and Media3 player
+- `common/`: Shared presenters, settings, and account logic
+- `MediaServiceCore/` & `SharedModules/`: Forked SmartTube core submodules

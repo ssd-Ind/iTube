@@ -3,16 +3,19 @@ package com.newtube.mobile.ui.browse;
 import android.annotation.SuppressLint;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -56,6 +59,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     private final OnVideoLongClickListener mLongClickListener;
     /** NEWTUBE(feed-avatars): set = cards show their channel's avatar, and tapping it calls this. */
     private OnVideoClickListener mChannelClickListener;
+    /** Inline quick Watch Later bookmark action on feed cards. */
+    private OnVideoClickListener mQuickSaveListener;
+    private final java.util.Set<String> mSavedVideoIds = new java.util.HashSet<>();
     /** Held here; ChannelAvatars holds it weakly, so it goes away with this adapter. */
     private final ChannelAvatars.Listener mAvatarListener = this::onAvatarsChanged;
 
@@ -129,6 +135,33 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         }
     }
 
+    public void setQuickSaveListener(OnVideoClickListener onQuickSave) {
+        boolean changed = (mQuickSaveListener == null) != (onQuickSave == null);
+        mQuickSaveListener = onQuickSave;
+        if (changed && getItemCount() > 0) {
+            notifyItemRangeChanged(0, getItemCount(), PAYLOAD_SYNC);
+        }
+    }
+
+    public boolean isMarkedSaved(Video video) {
+        return video != null && video.videoId != null && mSavedVideoIds.contains(video.videoId);
+    }
+
+    public void setMarkedSaved(Video video, boolean saved) {
+        if (video == null || video.videoId == null) {
+            return;
+        }
+        boolean changed = saved ? mSavedVideoIds.add(video.videoId) : mSavedVideoIds.remove(video.videoId);
+        if (changed) {
+            java.util.List<Video> current = getCurrentList();
+            for (int i = 0; i < current.size(); i++) {
+                if (video.equals(current.get(i))) {
+                    notifyItemChanged(i, PAYLOAD_SYNC);
+                }
+            }
+        }
+    }
+
     /** Full-span rows (channel results) for the grid's SpanSizeLookup in multi-column layouts. */
     public boolean isFullSpan(int position) {
         return position >= 0 && position < getItemCount() && getItemViewType(position) == VIEW_TYPE_CHANNEL;
@@ -149,8 +182,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         if (holder instanceof ChannelViewHolder) {
             ((ChannelViewHolder) holder).bind(getItem(position), mLongClickListener);
         } else {
-            ((VideoViewHolder) holder).bind(getItem(position), mLongClickListener);
-            ((VideoViewHolder) holder).bindChannelAvatar(mChannelClickListener);
+            Video item = getItem(position);
+            VideoViewHolder vh = (VideoViewHolder) holder;
+            vh.bind(item, mLongClickListener, mQuickSaveListener, isMarkedSaved(item));
+            vh.bindChannelAvatar(mChannelClickListener);
         }
     }
 
@@ -202,7 +237,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         if (!payloads.isEmpty() && holder instanceof VideoViewHolder) {
             VideoViewHolder card = (VideoViewHolder) holder;
             if (payloads.contains(PAYLOAD_SYNC)) {
-                card.bindPartial(getItem(position));
+                Video item = getItem(position);
+                card.bindPartial(item, mQuickSaveListener, isMarkedSaved(item));
             }
             // A sync can also bring the card its channel (Video.sync after playback).
             card.bindChannelAvatar(mChannelClickListener);
@@ -221,7 +257,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         private final TextView mBadge;
         private final ProgressBar mWatchProgress;
         private final TextView mTitle;
+        private final TextView mAuthor;
         private final TextView mMeta;
+        private final ImageButton mSave;
         private final View mOverflow;
         private final ImageView mAvatar; // null on layouts without one
         private Video mVideo;
@@ -236,7 +274,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             mBadge = itemView.findViewById(R.id.video_badge);
             mWatchProgress = itemView.findViewById(R.id.video_watch_progress);
             mTitle = itemView.findViewById(R.id.video_title);
+            mAuthor = itemView.findViewById(R.id.video_author);
             mMeta = itemView.findViewById(R.id.video_meta);
+            mSave = itemView.findViewById(R.id.video_save);
             mOverflow = itemView.findViewById(R.id.video_overflow);
             mAvatar = itemView.findViewById(R.id.video_channel_avatar);
 
@@ -253,13 +293,20 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         }
 
         public void bind(Video video, OnVideoLongClickListener longClickListener) {
+            bind(video, longClickListener, null, false);
+        }
+
+        public void bind(Video video, OnVideoLongClickListener longClickListener,
+                OnVideoClickListener quickSaveListener, boolean saved) {
             mVideo = video;
             Context context = itemView.getContext();
 
             itemView.setOnLongClickListener(v ->
                     mVideo != null && longClickListener != null && longClickListener.onVideoLongClick(mVideo));
 
-            // ⋮ = the exact long-press context menu, just discoverable (Not interested, Open
+            bindQuickSave(quickSaveListener, video, saved);
+
+            // ⋮ / ⋯ = the exact long-press context menu, just discoverable (Not interested, Open
             // channel, playlists...). Hidden when the host screen has no menu wired.
             if (mOverflow != null) {
                 mOverflow.setVisibility(longClickListener == null ? View.GONE : View.VISIBLE);
@@ -275,11 +322,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             }
 
             mTitle.setText(video.getTitle());
-
-            // "Channel · 1.2M views · 3 weeks ago" like YouTube; author-only when the
-            // service didn't build the info line (e.g. some playlist rows).
-            CharSequence meta = video.getSecondTitle();
-            mMeta.setText(meta == null || meta.length() == 0 ? video.getAuthor() : meta);
+            bindAuthorAndMeta(video);
 
             bindBadge(context, video);
             bindProgress(video);
@@ -293,13 +336,13 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
          * arriving). Keeping the ImageView untouched for a same-URL sync is what stops the
          * just-watched card from blinking when Browse resumes after playback.
          */
-        void bindPartial(Video video) {
+        void bindPartial(Video video, OnVideoClickListener quickSaveListener, boolean saved) {
             mVideo = video;
             Context context = itemView.getContext();
 
             mTitle.setText(video.getTitle());
-            CharSequence meta = video.getSecondTitle();
-            mMeta.setText(meta == null || meta.length() == 0 ? video.getAuthor() : meta);
+            bindAuthorAndMeta(video);
+            bindQuickSave(quickSaveListener, video, saved);
 
             bindBadge(context, video);
             bindProgress(video);
@@ -308,6 +351,61 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             String thumbnailUrl = thumbnailUrl(context, video);
             if (thumbnailUrl == null ? mBoundThumbUrl != null : !thumbnailUrl.equals(mBoundThumbUrl)) {
                 bindThumbnail(context, video);
+            }
+        }
+
+        private void bindQuickSave(OnVideoClickListener quickSaveListener, Video video, boolean saved) {
+            if (mSave == null) {
+                return;
+            }
+            boolean show = quickSaveListener != null && video != null && video.videoId != null && !video.hasPlaylist();
+            mSave.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (!show) {
+                mSave.setOnClickListener(null);
+                return;
+            }
+            mSave.setImageResource(saved ? R.drawable.ic_mobile_bookmark_filled : R.drawable.ic_mobile_bookmark);
+            mSave.setOnClickListener(v -> {
+                if (mVideo != null) {
+                    quickSaveListener.onVideoClick(mVideo);
+                }
+            });
+        }
+
+        private void bindAuthorAndMeta(Video video) {
+            String author = video.getAuthor();
+            CharSequence second = video.getSecondTitle();
+            String secondStr = second != null ? second.toString().trim() : "";
+            String dot = com.newtube.mobile.ui.common.MetaSeparator.DOT;
+
+            if (mAuthor == null) {
+                mMeta.setText(secondStr.isEmpty() ? author : secondStr);
+                return;
+            }
+
+            if (author != null && !author.isEmpty()) {
+                mAuthor.setText(author);
+                mAuthor.setVisibility(View.VISIBLE);
+                String stats = secondStr;
+                if (stats.startsWith(author)) {
+                    stats = stats.substring(author.length()).trim();
+                    if (stats.startsWith(dot.trim())) {
+                        stats = stats.substring(dot.trim().length()).trim();
+                    }
+                }
+                if (stats.isEmpty() || stats.equals(author)) {
+                    mMeta.setVisibility(View.GONE);
+                } else {
+                    mMeta.setText(stats);
+                    mMeta.setVisibility(View.VISIBLE);
+                }
+            } else if (!secondStr.isEmpty()) {
+                mAuthor.setText(secondStr);
+                mAuthor.setVisibility(View.VISIBLE);
+                mMeta.setVisibility(View.GONE);
+            } else {
+                mAuthor.setVisibility(View.GONE);
+                mMeta.setVisibility(View.GONE);
             }
         }
 
@@ -327,8 +425,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                 mBadge.setVisibility(View.GONE);
             } else {
                 mBadge.setText(badgeText);
-                mBadge.setBackgroundColor(ContextCompat.getColor(context,
-                        video.isLive || video.isUpcoming ? R.color.mobile_color_badge_live_bg : R.color.mobile_color_badge_bg));
+                ViewCompat.setBackgroundTintList(mBadge, ColorStateList.valueOf(ContextCompat.getColor(context,
+                        video.isLive || video.isUpcoming ? R.color.mobile_color_badge_live_bg : R.color.mobile_color_badge_bg)));
                 mBadge.setVisibility(View.VISIBLE);
             }
         }

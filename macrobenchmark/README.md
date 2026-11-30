@@ -26,12 +26,12 @@ Coordinate exclusive device and Gradle ownership first. The harness never builds
 
 Resolve the actual APKs from `smarttubetv/build/outputs/apk/stmobile/benchmark/` and `macrobenchmark/build/outputs/apk/benchmark/`. Prefer the target arm64 APK for a Pixel. Inspect its package name, manifest (`debuggable=false`, shell profileable), signing certificate and SHA-256 before installing. Preserve an immutable copy of the previously installed APK if an exact rollback is needed. Install the target and test APK with `adb -s SERIAL install -r /absolute/path.apk`, one at a time; do not use a task that uninstalls the target or clears its data.
 
-On machines without `keystore.properties`, the target application ID is `io.github.aleixrodriala.arc.debug`; pass that explicitly below. The test application ID is always `io.github.aleixrodriala.arc.benchmark`.
+On machines without `keystore.properties`, the target application ID is `com.itube.android.debug`; pass that explicitly below. The test application ID is always `com.itube.android.benchmark`.
 
 With the chosen Pixel awake, unlocked and exclusively owned, run:
 
 ```sh
-python3 tools/benchmark-pixel.py --serial SERIAL --output /tmp/newtube-release-fixture-run --mode fixture --iterations 5 --compilation keep
+python3 tools/benchmark-pixel.py --serial SERIAL --output /tmp/itube-release-fixture-run --mode fixture --iterations 5 --compilation keep
 ```
 
 The output must be a new directory. The tool verifies the installed target, captures its APK hash, saves/restores only `debug.arc.benchmark_fixture`, captures scoped fixture logs, and pulls AndroidX JSON/Perfetto artifacts. It does not change radios, proxy settings, media caches, credentials or server-client selectors. AndroidX's code-cache/profile effects are described above. It force-stops only the target and its own test process at cleanup. Review `run-state.json` for successful restoration. Private device-side artifacts are retained at the recorded unique path; remove only that exact run directory if no longer needed.

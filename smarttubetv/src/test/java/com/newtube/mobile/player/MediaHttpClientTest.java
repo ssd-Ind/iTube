@@ -169,7 +169,7 @@ public class MediaHttpClientTest {
             Map<String, String> request = server.request();
             assertEquals("GET /media?fixture=range HTTP/1.1", request.get(":request"));
             assertEquals("bytes=17-22", request.get("range"));
-            assertEquals("NewTube-local-test", request.get("user-agent"));
+            assertEquals("iTube-local-test", request.get("user-agent"));
             assertEquals("local-test", request.get("x-media-header"));
             assertNull(request.get("cookie"));
             assertNull(request.get("authorization"));
@@ -366,7 +366,7 @@ public class MediaHttpClientTest {
 
     private static byte[] readRange(OkHttpClient media, DataSpec spec) throws IOException {
         OkHttpDataSource source = new OkHttpDataSource.Factory(media)
-                .setUserAgent("NewTube-local-test").createDataSource();
+                .setUserAgent("iTube-local-test").createDataSource();
         try {
             assertEquals(6, source.open(spec));
             ByteArrayOutputStream result = new ByteArrayOutputStream();

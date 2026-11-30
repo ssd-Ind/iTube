@@ -40,7 +40,7 @@ public final class NewTubeGlideModule extends AppGlideModule {
     public void applyOptions(@NonNull Context context, @NonNull GlideBuilder builder) {
         builder.setSourceExecutor(GlideExecutor.newSourceBuilder()
                 .setThreadCount(SOURCE_THREADS)
-                .setName("newtube-glide-source")
+                .setName("itube-glide-source")
                 .build());
 
         builder.setDefaultRequestOptions(

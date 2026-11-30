@@ -1,1 +1,1 @@
-Unofficial YouTube client built on SmartTube: code sign-in, background, offline
+Unofficial YouTube client for Android: code sign-in, background play, offline saving

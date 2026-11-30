@@ -38,7 +38,7 @@ public class CastSessionService extends Service implements CastSessionManager.Li
 
     private static final String TAG = CastSessionService.class.getSimpleName();
 
-    public static final String CHANNEL_ID = "newtube_cast_channel";
+    public static final String CHANNEL_ID = "itube_cast_channel";
     private static final int NOTIFICATION_ID = 41338; // next to MobilePlaybackService's 41337
 
     private static final String ACTION_PLAY_PAUSE = "com.newtube.mobile.casting.action.PLAY_PAUSE";
@@ -214,7 +214,7 @@ public class CastSessionService extends Service implements CastSessionManager.Li
         try {
             WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wifi != null) {
-                mWifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "NewTube:CastWifi");
+                mWifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "iTube:CastWifi");
                 mWifiLock.setReferenceCounted(false);
                 mWifiLock.acquire();
             }
@@ -224,7 +224,7 @@ public class CastSessionService extends Service implements CastSessionManager.Li
         try {
             PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (power != null) {
-                mWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NewTube:CastSession");
+                mWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "iTube:CastSession");
                 mWakeLock.setReferenceCounted(false);
                 mWakeLock.acquire();
             }

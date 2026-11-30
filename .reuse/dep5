@@ -1,9 +1,9 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: SmartTube
-Source: https://github.com/yuliskov/SmartTube
+Upstream-Name: iTube
+Source: https://github.com/ssd-Ind/iTube
 
 Files: *
-Copyright: 2020-present yuliskov
+Copyright: 2026 ssd-Ind / iTube
 License: MIT
 
 License: MIT

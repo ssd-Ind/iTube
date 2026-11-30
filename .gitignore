@@ -75,6 +75,7 @@ hs_err_pid*.log
 tools/ui-audit/
 
 # release signing (never commit)
+keystore/
 keystore.properties
 *.jks
 

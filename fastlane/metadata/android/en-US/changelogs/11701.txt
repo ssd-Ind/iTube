@@ -1,1 +1,4 @@
-Fixed: a video decoder that fails to start no longer lowers your saved quality for every later video; the fallback now applies only to the video that failed.
+- Custom iTube branding (`com.itube.android`), adaptive icon, and `[i]Tube` header
+- iOS-inspired collapsible header, capsule category pills, full-bleed cards, and floating bottom bar
+- Volume/brightness swipe gestures disabled by default (configurable in Settings)
+- Decoder failure fallback stays scoped to the current video without changing saved quality preferences

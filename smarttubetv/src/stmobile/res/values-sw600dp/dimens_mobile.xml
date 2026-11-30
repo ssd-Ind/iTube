@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Multi-column tablet grids keep card margins and rounded thumbnails. -->
+    <dimen name="mobile_feed_card_horizontal_margin">8dp</dimen>
+    <dimen name="mobile_feed_card_corner_radius">12dp</dimen>
+    <dimen name="mobile_feed_grid_padding_horizontal">8dp</dimen>
+</resources>

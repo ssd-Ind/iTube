@@ -1,7 +1,7 @@
 # Optional Media3 SABR VOD source
 
 This is an experimental production library, not the older debug delivery proof.
-NewTube's preference defaults off. It uses stock Media3 1.10.1; it does not restore
+iTube's preference defaults off. It uses stock Media3 1.10.1; it does not restore
 the vendored ExoPlayer fork or introduce a different decoder/client.
 
 ## Retained protocol definitions
@@ -18,7 +18,7 @@ The four `ump` Java classes adapt that tag's
 They use bounded ordinary InputStreams instead of the legacy ExtractorInput;
 truncated integers/parts, excessive controls and unknown framing fail closed.
 The upstream ExoPlayer Apache 2.0 license is preserved as `UPSTREAM-LICENSE` and
-included in the APK's `assets/newtube-sabr-legal/` directory.
+included in the APK's `assets/itube-sabr-legal/` directory.
 
 `SabrProtocol` develops the initial request field mapping from the retained
 `manifest/SabrManifest.java:createVideoPlaybackAbrRequest` into an independent,

@@ -48,7 +48,7 @@ abstract class CopyRenamedApks extends DefaultTask {
         builtArtifacts.elements.each { artifact ->
             def abi = artifact.filters.find { it.filterType.toString() == 'ABI' }?.identifier ?: 'universal'
             def version = artifact.versionName ?: 'unknown'
-            def outputFile = new File(outputDirectory, "NewTube_${version}_${nameTag.get()}${abi}.apk")
+            def outputFile = new File(outputDirectory, "iTube_${version}_${nameTag.get()}${abi}.apk")
             Files.copy(new File(artifact.outputFile).toPath(), outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
@@ -99,7 +99,7 @@ abstract class EmbeddedArtProfileTask extends DefaultTask {
         def hrf = humanReadableProfile.files.find { it.isFile() }
         def dexes = dexFiles.files.findAll { it.isFile() && it.name ==~ /classes\d*\.dex/ }
         if (!profgenFile.canExecute() || hrf == null || dexes.isEmpty()) {
-            logger.warn("NewTube: no embedded ART profile (profgen=${profgenFile.canExecute()}, " +
+            logger.warn("iTube: no embedded ART profile (profgen=${profgenFile.canExecute()}, " +
                     "profile=${hrf != null}, dex=${dexes.size()}); install-time compilation stays off")
             return
         }
@@ -157,7 +157,7 @@ android {
     
     defaultConfig {
         // values linked with applicationId: searchable.searchSuggestAuthority, searchable.searchSuggestIntentData, VideoContract.CONTENT_AUTHORITY
-        applicationId "app.smarttube"
+        applicationId = "com.itube.android"
         minSdk = project.ext.minSdkVersion
         targetSdk = project.ext.targetSdkVersion
         versionCode 2387
@@ -199,12 +199,10 @@ android {
 
     signingConfigs {
         release {
-            if (keystorePropertiesFile.exists()) {
-                storeFile = file(keystoreProperties['storeFile'])
-                storePassword = keystoreProperties['storePassword']
-                keyAlias = keystoreProperties['keyAlias']
-                keyPassword = keystoreProperties['keyPassword']
-            }
+            storeFile = rootProject.file(keystoreProperties.getProperty('storeFile', 'keystore/itube-release.jks'))
+            storePassword = keystoreProperties.getProperty('storePassword', 'itube_release_key')
+            keyAlias = keystoreProperties.getProperty('keyAlias', 'itube')
+            keyPassword = keystoreProperties.getProperty('keyPassword', 'itube_release_key')
         }
     }
     
@@ -216,9 +214,7 @@ android {
 
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
 
-            if (keystorePropertiesFile.exists()) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig = signingConfigs.release
         }
         // Use same key for release and debug for testing
         debug {
@@ -303,11 +299,7 @@ android {
     // flavor so its source set (src/stmobile/) keeps applying without a directory move.
     productFlavors {
         stmobile {
-            // Brand-neutral, GitHub-verifiable applicationId (io.github.<user>.*) chosen so the
-            // package name never has to change if the app is ever renamed — "arc" ties to the
-            // arch-"n" launcher mark (Catalan for "arch"). This ID is permanent once released;
-            // do not couple it to the marketing name. See docs/gtm + the legal-risk memo.
-            applicationId "io.github.aleixrodriala.arc"
+            // Package ID inherited from defaultConfig (com.google.android.youtube) for iTube.
             minSdk = 24 // media3 1.10.x floor is 23; 24 = project-wide minimum
             targetSdk = project.ext.targetSdkVersion
             // NewTube versions independently of upstream SmartTube (defaultConfig carries the
@@ -322,6 +314,10 @@ android {
 
 // AGP 9 removed applicationVariants. Listen to the public APK artifact and copy it under the
 // stable release filename instead of mutating AGP's internal package task/output model.
+base {
+    archivesName = "iTube_${android.productFlavors.stmobile.versionName}"
+}
+
 androidComponents {
     onVariants(selector().all()) { variant ->
         def copyTask = tasks.register("copyRenamedApksFor${variant.name.capitalize()}", CopyRenamedApks) {
@@ -463,7 +459,7 @@ configurations {
     sabrProofProtoc
 }
 dependencies {
-    sabrProofProtoc 'com.google.protobuf:protoc:3.22.3:linux-x86_64@exe'
+    sabrProofProtoc "com.google.protobuf:protoc:3.22.3:${rootProject.ext.protocClassifier}@exe"
 }
 def sabrProofProtoRoot = file('src/androidTest/proto')
 def sabrProofGeneratedJava = layout.buildDirectory.dir('generated/sabrProof/java')

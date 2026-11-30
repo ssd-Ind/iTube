@@ -35,4 +35,16 @@
     <color name="dialog_text_color">#a1a1a6</color>
     <color name="dialog_hint_color">#33FFFFFF</color>
     <color name="dialog_proxy_hint_color">#80FFFFFF</color>
+
+    <!-- iTube header & iOS-style layout tokens (dark theme) -->
+    <color name="mobile_header_wordmark">#F2F4F8</color>
+    <color name="mobile_bottom_nav_divider">#26FFFFFF</color>
+    <color name="mobile_floating_nav_bg">#E618181C</color>
+    <color name="mobile_floating_nav_border">#2EFFFFFF</color>
+    <color name="mobile_status_scrim_top">#CC0F0F0F</color>
+    <color name="mobile_chip_selected_bg">#2B2B2E</color>
+    <color name="mobile_chip_selected_border">#24FFFFFF</color>
+    <color name="mobile_chip_selected_text">#FFFFFF</color>
+    <color name="mobile_chip_unselected_bg">#00000000</color>
+    <color name="mobile_chip_unselected_text">#D9FFFFFF</color>
 </resources>

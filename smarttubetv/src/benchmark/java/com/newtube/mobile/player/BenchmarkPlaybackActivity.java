@@ -31,8 +31,8 @@ import com.newtube.mobile.SessionWarmup;
 
 /** Shell-only, benchmark-variant fixture; every media byte is read from the bundled asset. */
 public final class BenchmarkPlaybackActivity extends Activity implements SurfaceHolder.Callback {
-    private static final String FRAME_TRACE = "NewTubeFixture.firstFrame";
-    private static final String READY_TRACE = "NewTubeFixture.ready";
+    private static final String FRAME_TRACE = "iTubeFixture.firstFrame";
+    private static final String READY_TRACE = "iTubeFixture.ready";
     private static final int TRACE_COOKIE = 1;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ExoPlayer player;

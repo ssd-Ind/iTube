@@ -79,4 +79,16 @@
     <color name="mobile_player_on_video">#FFFFFF</color>
     <color name="mobile_player_pill">#26FFFFFF</color>
     <color name="mobile_player_cast_active">#4FC3F7</color>
+
+    <!-- iTube header & iOS-style layout tokens (light theme) -->
+    <color name="mobile_header_wordmark">#121216</color>
+    <color name="mobile_bottom_nav_divider">#1A000000</color>
+    <color name="mobile_floating_nav_bg">#EBFFFFFF</color>
+    <color name="mobile_floating_nav_border">#1F000000</color>
+    <color name="mobile_status_scrim_top">#CCFFFFFF</color>
+    <color name="mobile_chip_selected_bg">#E6E6EA</color>
+    <color name="mobile_chip_selected_border">#1F000000</color>
+    <color name="mobile_chip_selected_text">#0F0F0F</color>
+    <color name="mobile_chip_unselected_bg">#00000000</color>
+    <color name="mobile_chip_unselected_text">#606060</color>
 </resources>

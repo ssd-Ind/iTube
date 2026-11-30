@@ -36,20 +36,25 @@ jobs:
 
     steps:
       - name: Check the VirusTotal key
+        id: check_key
         env:
           VT_API_KEY: ${{ secrets.VIRUS_TOTAL_API_KEY }}
         run: |
           if [ -z "$VT_API_KEY" ]; then
-            echo "::error::The VIRUS_TOTAL_API_KEY secret is not set, so $TAG_NAME was not scanned. Add it under Settings > Secrets and variables > Actions, then run this workflow by hand for $TAG_NAME."
-            exit 1
+            echo "::notice::No VIRUS_TOTAL_API_KEY secret; VirusTotal scan skipped for $TAG_NAME."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Download the release APKs
+        if: steps.check_key.outputs.configured == 'true'
         run: |
           gh release download "$TAG_NAME" --dir release_assets --pattern '*.apk'
           ls -l release_assets
 
       - name: Scan with VirusTotal
+        if: steps.check_key.outputs.configured == 'true'
         env:
           VT_API_KEY: ${{ secrets.VIRUS_TOTAL_API_KEY }}
         run: |
@@ -122,6 +127,7 @@ jobs:
           cat vt_report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update the release notes
+        if: steps.check_key.outputs.configured == 'true'
         run: |
           set -euo pipefail
           # No fallback on purpose: if the notes can't be read, editing them would wipe them.

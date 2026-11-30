@@ -1,8 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions and answers
-    url: https://github.com/aleixrodriala/newtube#faq
-    about: Sign-in, updates, safety and how NewTube compares with other apps.
-  - name: Using SmartTube on a TV?
-    url: https://github.com/yuliskov/SmartTube/issues
-    about: NewTube is a separate app. Please report SmartTube bugs in SmartTube's tracker.
+  - name: Project README & FAQ
+    url: https://github.com/ssd-Ind/iTube#readme
+    about: Features, download notes, privacy details, and build instructions for iTube.

@@ -1,7 +1,6 @@
 name: Translations
 
-# Weblate sends translations as pull requests. This checks that none of them breaks a placeholder,
-# a plural or the build before it is merged. It runs only when string resources change.
+# Checks that string resource changes keep placeholders, plurals, and builds valid.
 on:
   pull_request:
     paths:

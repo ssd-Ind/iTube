@@ -390,7 +390,7 @@ public class DialDiscovery {
         try {
             WifiManager wifi = (WifiManager) mContext.getSystemService(Context.WIFI_SERVICE);
             if (wifi != null) {
-                mMulticastLock = wifi.createMulticastLock("NewTubeCastDial");
+                mMulticastLock = wifi.createMulticastLock("iTubeCastDial");
                 mMulticastLock.setReferenceCounted(false);
                 mMulticastLock.acquire();
             }

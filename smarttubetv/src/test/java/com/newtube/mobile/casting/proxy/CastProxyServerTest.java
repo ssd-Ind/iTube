@@ -167,14 +167,14 @@ public class CastProxyServerTest {
 
     @Test
     public void customUserAgentIsForwarded() throws IOException {
-        mServer.setUserAgent("NewTubeTest/1.0");
+        mServer.setUserAgent("iTubeTest/1.0");
         mUpstream.nextStatus = 200;
         mUpstream.nextBody = "x".getBytes(StandardCharsets.UTF_8);
 
         String upstreamUrl = "http://127.0.0.1:" + mUpstream.port() + "/videoplayback?itag=140";
         request("GET", "/seg/" + SegmentToken.encode(upstreamUrl), null);
 
-        assertEquals("NewTubeTest/1.0", mUpstream.lastHeaders.get("user-agent"));
+        assertEquals("iTubeTest/1.0", mUpstream.lastHeaders.get("user-agent"));
     }
 
     // ---------------------------------------------------------------------------------

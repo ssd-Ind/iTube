@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Obsidian-charcoal rounded container for crisp contrast in both light and dark modes -->
+    <path
+        android:fillColor="#121216"
+        android:strokeColor="#2EFFFFFF"
+        android:strokeWidth="0.6"
+        android:pathData="M6.5,2 L17.5,2 A5.5,5.5 0 0 1 23,7.5 L23,16.5 A5.5,5.5 0 0 1 17.5,22 L6.5,22 A5.5,5.5 0 0 1 1,16.5 L1,7.5 A5.5,5.5 0 0 1 6.5,2 Z" />
+    <!-- Brushed ivory-silver lowercase "i" stem -->
+    <path android:pathData="M10.4,12.6 A1.6,1.6 0 0 1 13.6,12.6 L13.6,17.2 A1.6,1.6 0 0 1 10.4,17.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="12"
+                android:startY="11"
+                android:endX="12"
+                android:endY="18.8"
+                android:startColor="#FFFFFFFF"
+                android:centerColor="#FFF2F4F8"
+                android:endColor="#FFDCE1EA" />
+        </aapt:attr>
+    </path>
+    <!-- Warm gold-amber rounded play-triangle dot -->
+    <path android:pathData="M10.3,5.8 Q10.3,5.2 10.84,5.47 L13.96,7.03 Q14.5,7.3 13.96,7.57 L10.84,9.13 Q10.3,9.4 10.3,8.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="10.3"
+                android:startY="5.2"
+                android:endX="14.5"
+                android:endY="9.4"
+                android:startColor="#FFFAD7A0"
+                android:endColor="#FFF5B041" />
+        </aapt:attr>
+    </path>
+</vector>
