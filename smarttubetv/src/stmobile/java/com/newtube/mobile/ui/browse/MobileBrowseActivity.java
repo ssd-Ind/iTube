@@ -124,17 +124,18 @@ public class MobileBrowseActivity extends MobileActivity
     public static final String ACTION_OPEN_DOWNLOADS = "com.newtube.mobile.OPEN_DOWNLOADS";
 
     /**
-     * Preferred bottom-nav sections, in priority order (Home, Subscriptions, Playlists; You sits
-     * last for 4 total tabs). History, Downloads, and Explore feeds live in the You hub.
+     * Preferred bottom-nav sections, in priority order (Home, Shorts, Playlists; You sits
+     * last for 4 total tabs). Subscriptions sits in the top category bar (avoiding duplicate
+     * Subs), while History, Downloads, and Explore feeds live in the You hub.
      */
     private static final int[] PREFERRED_SECTION_IDS = {
             MediaGroup.TYPE_HOME,
-            MediaGroup.TYPE_SUBSCRIPTIONS,
+            MediaGroup.TYPE_SHORTS,
             MediaGroup.TYPE_USER_PLAYLISTS,
     };
     private static final int[] PREFERRED_SECTION_TITLE_RES = {
             R.string.header_home,
-            R.string.header_subscriptions,
+            R.string.header_shorts,
             R.string.header_playlists,
     };
     private static final int[] HOME_CATEGORY_SECTION_IDS = {
@@ -161,6 +162,7 @@ public class MobileBrowseActivity extends MobileActivity
     private BottomNavigationView mBottomNav;
     // "You" tab panel (account header + grouped section rows + Settings row; replaces the drawer).
     private View mYouPanel;
+    private View mYouBottomBackdrop;
     private LinearLayout mYouRows;
     /** You-tab account header views (sign-in entry / current account name+email+avatar). */
     private TextView mYouAccountText;
@@ -313,6 +315,7 @@ public class MobileBrowseActivity extends MobileActivity
         mBottomNavShell = findViewById(R.id.mobile_bottom_nav_shell);
         applyFloatingNavInsets();
         mYouPanel = findViewById(R.id.mobile_you_panel);
+        mYouBottomBackdrop = findViewById(R.id.mobile_you_bottom_backdrop);
         mYouRows = findViewById(R.id.mobile_you_rows);
         mYouAccountText = findViewById(R.id.mobile_you_account_text);
         mYouAccountSub = findViewById(R.id.mobile_you_account_sub);
@@ -1071,6 +1074,14 @@ public class MobileBrowseActivity extends MobileActivity
         // browsing signed-out with stored accounts, so they stay re-selectable).
         View accountRow = findViewById(R.id.mobile_you_account_row);
         accountRow.setOnClickListener(v -> AccountsSheet.show(this, this::updateAccountRow));
+        View accountsPill = findViewById(R.id.mobile_you_accounts_pill);
+        if (accountsPill != null) {
+            accountsPill.setOnClickListener(v -> AccountsSheet.show(this, this::updateAccountRow));
+        }
+        View settingsButton = findViewById(R.id.mobile_settings_button);
+        if (settingsButton != null) {
+            settingsButton.setOnClickListener(v -> openSettings());
+        }
     }
 
     /** Show the You panel over the content area (the panel is opaque; the grid stays put). */
@@ -1081,12 +1092,18 @@ public class MobileBrowseActivity extends MobileActivity
         updateAccountRow();
         mContentSwipe.setRefreshing(false);
         mYouPanel.setVisibility(View.VISIBLE);
+        if (mYouBottomBackdrop != null) {
+            mYouBottomBackdrop.setVisibility(View.VISIBLE);
+        }
         onYouPanelToggled();
     }
 
     private void hideYouPanel() {
         mYouShowing = false;
         mYouPanel.setVisibility(View.GONE);
+        if (mYouBottomBackdrop != null) {
+            mYouBottomBackdrop.setVisibility(View.GONE);
+        }
         onYouPanelToggled();
     }
 
@@ -1106,7 +1123,7 @@ public class MobileBrowseActivity extends MobileActivity
 
         boolean subScreen = mSectionFromYou && !mYouShowing
                 && mBottomNav.getMenu().findItem(toMenuItemId(mCurrentSectionId)) == null;
-        mTopBar.show(subScreen, getCurrentSectionTitle());
+        mTopBar.show(subScreen, mYouShowing, getCurrentSectionTitle());
         rebuildCategoryChips();
         if (mScrollChrome != null) {
             mScrollChrome.setEnabled(!mYouShowing && !isDownloadsSectionShowing());
@@ -1120,6 +1137,7 @@ public class MobileBrowseActivity extends MobileActivity
      */
     private static boolean isPersonalSection(int sectionId) {
         switch (sectionId) {
+            case MediaGroup.TYPE_SUBSCRIPTIONS:
             case MediaGroup.TYPE_HISTORY:
             case VideoDownloads.SECTION_ID:
             case MediaGroup.TYPE_USER_PLAYLISTS:
@@ -1157,8 +1175,7 @@ public class MobileBrowseActivity extends MobileActivity
         for (BrowseSection section : mSections) {
             if (!section.isEnabled()
                     || navSections.contains(section)
-                    || section.getId() == MediaGroup.TYPE_SETTINGS
-                    || section.getId() == MediaGroup.TYPE_SHORTS) {
+                    || section.getId() == MediaGroup.TYPE_SETTINGS) {
                 continue;
             }
             // NEWTUBE(menu): channels/playlists pinned from a card menu ("Pin to You") carry the
@@ -1187,10 +1204,6 @@ public class MobileBrowseActivity extends MobileActivity
                 addYouSectionRow(section);
             }
         }
-
-        addYouDivider();
-        addYouRow(R.drawable.ic_mobile_settings, getString(R.string.header_settings),
-                this::openSettings);
     }
 
     private void addYouSectionRow(BrowseSection section) {
@@ -1359,9 +1372,12 @@ public class MobileBrowseActivity extends MobileActivity
 
         boolean switched = mCurrentSectionId != sectionId;
         mCurrentSectionId = sectionId;
+        boolean shortsMode = sectionId == MediaGroup.TYPE_SHORTS;
         if (mAdapter != null) {
+            mAdapter.setShortsMode(shortsMode);
             mAdapter.setQuickSaveListener(sectionId == VideoDownloads.SECTION_ID ? null : this::onQuickSaveClicked);
         }
+        updateGridForSection(sectionId);
         paintCachedSnapshot(sectionId, switched);
         syncNavHighlight(sectionId);
         rebuildCategoryChips();
@@ -1411,7 +1427,7 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     private static boolean isHomeCategorySection(int sectionId) {
-        if (sectionId == MediaGroup.TYPE_HOME) {
+        if (sectionId == MediaGroup.TYPE_HOME || sectionId == MediaGroup.TYPE_SUBSCRIPTIONS) {
             return true;
         }
         for (int id : HOME_CATEGORY_SECTION_IDS) {
@@ -2030,6 +2046,8 @@ public class MobileBrowseActivity extends MobileActivity
         switch (sectionId) {
             case MediaGroup.TYPE_HOME:
                 return R.drawable.ic_nav_home;
+            case MediaGroup.TYPE_SHORTS:
+                return R.drawable.ic_nav_shorts;
             case MediaGroup.TYPE_SUBSCRIPTIONS:
                 return R.drawable.ic_nav_subscriptions;
             case MediaGroup.TYPE_USER_PLAYLISTS:
@@ -2303,7 +2321,22 @@ public class MobileBrowseActivity extends MobileActivity
         }
     }
 
-    private void updateGridSpanCount(int spanCount) {
+    private void updateGridForSection(int sectionId) {
+        updateGridSpanCount(computeSpanCount());
+        if (mContentGrid != null) {
+            int padH = sectionId == MediaGroup.TYPE_SHORTS
+                    ? Math.round(4 * getResources().getDisplayMetrics().density)
+                    : getResources().getDimensionPixelSize(R.dimen.mobile_feed_grid_padding_horizontal);
+            if (mContentGrid.getPaddingStart() != padH || mContentGrid.getPaddingEnd() != padH) {
+                mContentGrid.setPaddingRelative(padH, mContentGrid.getPaddingTop(),
+                        padH, mContentGrid.getPaddingBottom());
+            }
+        }
+    }
+
+    private void updateGridSpanCount(int baseSpanCount) {
+        int spanCount = mCurrentSectionId == MediaGroup.TYPE_SHORTS
+                ? Math.max(2, baseSpanCount * 2) : baseSpanCount;
         if (mLayoutManager != null && mLayoutManager.getSpanCount() != spanCount) {
             mLayoutManager.setSpanCount(spanCount);
         }
@@ -2401,6 +2434,11 @@ public class MobileBrowseActivity extends MobileActivity
             hideYouPanel();
             boolean switched = mCurrentSectionId != section.getId();
             mCurrentSectionId = section.getId();
+            if (mAdapter != null) {
+                mAdapter.setShortsMode(mCurrentSectionId == MediaGroup.TYPE_SHORTS);
+                mAdapter.setQuickSaveListener(mCurrentSectionId == VideoDownloads.SECTION_ID ? null : this::onQuickSaveClicked);
+            }
+            updateGridForSection(mCurrentSectionId);
             paintCachedSnapshot(section.getId(), switched);
 
             // The section may not be one of the sections shown in the bottom nav - e.g. the
@@ -2737,7 +2775,7 @@ public class MobileBrowseActivity extends MobileActivity
      * has no Shorts, so none are shown in any section ({@link ShortsFilter}). Keep true playlists
      * (which use a similar service shape), and leave channel discovery to Search.
      */
-    private static List<Video> visibleFeedItems(List<Video> videos) {
+    private List<Video> visibleFeedItems(List<Video> videos) {
         List<Video> visible = new ArrayList<>();
         if (videos == null) {
             return visible;
@@ -2750,9 +2788,10 @@ public class MobileBrowseActivity extends MobileActivity
         return visible;
     }
 
-    private static boolean isVisibleFeedItem(Video video) {
+    private boolean isVisibleFeedItem(Video video) {
+        boolean allowShorts = mCurrentSectionId == MediaGroup.TYPE_SHORTS;
         return video != null
-                && !ShortsFilter.isShort(video)
+                && (allowShorts || !ShortsFilter.isShort(video))
                 && (!video.isChannel() || video.isPlaylistAsChannel())
                 && !isSearchQueryTile(video);
     }

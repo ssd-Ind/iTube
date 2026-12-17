@@ -1919,13 +1919,16 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mClosing) {
             return;
         }
-        // NEWTUBE(motion): like YouTube - Back leaves fullscreen first, then minimizes.
+        // NEWTUBE(motion): like YouTube - Back leaves fullscreen first, then minimizes
+        // (unless auto-entered for a Short, where Back exits straight back to the Shorts feed).
         if (!mIsInPip && !mPipEnterPending
-                && layoutOrientation() == Configuration.ORIENTATION_LANDSCAPE) {
+                && layoutOrientation() == Configuration.ORIENTATION_LANDSCAPE
+                && !mAutoShortsFullscreen) {
             mBackPreview = false;
             toggleFullscreen();
             return;
         }
+        mAutoShortsFullscreen = false;
         if (mBackPreview || canMinimizeByBack()) {
             minimizeByBack();
             return;
@@ -3678,6 +3681,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void toggleFullscreen() {
+        mAutoShortsFullscreen = false;
         int windowOrientation = getResources().getConfiguration().orientation;
         boolean toLandscape =
                 layoutOrientation() != Configuration.ORIENTATION_LANDSCAPE;
@@ -3829,6 +3833,7 @@ public class MobilePlaybackActivity extends MobileActivity
      */
     private int mLayoutOverride = Configuration.ORIENTATION_UNDEFINED;
     private int mLayoutOverrideBase = Configuration.ORIENTATION_UNDEFINED;
+    private boolean mAutoShortsFullscreen;
     /**
      * From a PiP entry until the player resumes after it: the configurations seen meanwhile
      * describe the PiP window (and, right after the exit callback, may still), not a rotation.
@@ -5298,6 +5303,11 @@ public class MobilePlaybackActivity extends MobileActivity
     private static final int SWIPE_BRIGHTNESS = 4;
     private static final int SWIPE_VOLUME = 5;
     private static final int SWIPE_SEEK = 6;
+    private static final int SWIPE_SHORTS_NEXT = 7;
+    private static final int SWIPE_SHORTS_PREV = 8;
+    private static final float SHORTS_SWIPE_DRAG_FACTOR = 0.35f;
+    private static final float SHORTS_SWIPE_DISTANCE_DP = 48f;
+    private static final float SHORTS_SWIPE_VELOCITY_DP = 500f;
     /**
      * Fullscreen: this share of the screen on the left (brightness) and the right (volume) - the
      * zones of ReVanced's swipe controls, which most people who swipe on YouTube learned them from.
@@ -5338,6 +5348,9 @@ public class MobilePlaybackActivity extends MobileActivity
         if (!vertical) {
             return beginSeekSwipe(downRawX + dx);
         }
+        if (isShortsSwipeMode()) {
+            return direction == PlayerContainerLayout.UP ? SWIPE_SHORTS_NEXT : SWIPE_SHORTS_PREV;
+        }
         if (!isLandscape()) {
             if (direction == PlayerContainerLayout.DOWN) {
                 return canStartDismissDrag() ? SWIPE_MINIMIZE : PlayerContainerLayout.SWIPE_NONE;
@@ -5375,6 +5388,13 @@ public class MobilePlaybackActivity extends MobileActivity
             case SWIPE_SEEK:
                 mTimeBar.moveSwipeScrub(mSwipeDownRawX + dx);
                 break;
+            case SWIPE_SHORTS_NEXT:
+            case SWIPE_SHORTS_PREV:
+                if (mVideoArea != null) {
+                    float drag = swipe == SWIPE_SHORTS_NEXT ? Math.min(0f, dy) : Math.max(0f, dy);
+                    mVideoArea.setTranslationY(drag * SHORTS_SWIPE_DRAG_FACTOR);
+                }
+                break;
             default:
                 break;
         }
@@ -5403,6 +5423,10 @@ public class MobilePlaybackActivity extends MobileActivity
                 mTimeBar.moveSwipeScrub(mSwipeDownRawX + dx);
                 mTimeBar.stopSwipeScrub(false);
                 break;
+            case SWIPE_SHORTS_NEXT:
+            case SWIPE_SHORTS_PREV:
+                handleShortsSwipeReleased(swipe == SWIPE_SHORTS_NEXT, dy, yVelocity);
+                break;
             default:
                 break;
         }
@@ -5428,8 +5452,40 @@ public class MobilePlaybackActivity extends MobileActivity
             case SWIPE_SEEK:
                 mTimeBar.stopSwipeScrub(true);
                 break;
+            case SWIPE_SHORTS_NEXT:
+            case SWIPE_SHORTS_PREV:
+                resetShortsSwipeTranslation();
+                break;
             default:
                 break;
+        }
+    }
+
+    private boolean isShortsSwipeMode() {
+        return mAutoShortsFullscreen || isShortVideo(getVideo());
+    }
+
+    private void resetShortsSwipeTranslation() {
+        if (mVideoArea != null) {
+            mVideoArea.animate().translationY(0f).setDuration(150).start();
+        }
+    }
+
+    private void handleShortsSwipeReleased(boolean next, float dy, float yVelocity) {
+        resetShortsSwipeTranslation();
+        float density = getResources().getDisplayMetrics().density;
+        float distPx = SHORTS_SWIPE_DISTANCE_DP * density;
+        float velPx = SHORTS_SWIPE_VELOCITY_DP * density;
+        boolean triggered = next
+                ? (-dy >= distPx || -yVelocity >= velPx)
+                : (dy >= distPx || yVelocity >= velPx);
+        if (!triggered || mPresenter == null) {
+            return;
+        }
+        if (next) {
+            mPresenter.onNextClicked();
+        } else {
+            mPresenter.onPreviousClicked();
         }
     }
 
@@ -8952,6 +9008,26 @@ public class MobilePlaybackActivity extends MobileActivity
     // PlayerManager
     // ---------------------------------------------------------------------------------
 
+    private static boolean isShortVideo(Video item) {
+        return item != null && (item.isShorts
+                || com.newtube.mobile.ui.common.ShortsFilter.isShort(item));
+    }
+
+    private void applyShortsFullscreenForVideo(Video item) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (isShortVideo(item)) {
+            if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT) {
+                mAutoShortsFullscreen = true;
+                setLayoutOverride(Configuration.ORIENTATION_LANDSCAPE);
+            }
+        } else if (mAutoShortsFullscreen) {
+            mAutoShortsFullscreen = false;
+            setLayoutOverride(Configuration.ORIENTATION_UNDEFINED);
+        }
+    }
+
     @Override
     public void setVideo(Video item) {
         if (item != null && item.videoId != null) {
@@ -8983,6 +9059,11 @@ public class MobilePlaybackActivity extends MobileActivity
             setTitle(item != null ? item.getTitleFull() : null);
         }
         bindWatchVideo(item);
+
+        if (!sameVideo) {
+            final Video nextVideo = item;
+            runOnUiThread(() -> applyShortsFullscreenForVideo(nextVideo));
+        }
 
         // LOADING STILL: a DIFFERENT video was just set on this (reused) view. The texture still
         // shows the previous video's last frame and the new audio starts as soon as it buffers,

@@ -736,7 +736,8 @@ public class SuggestionsController extends BasePlayerController {
             result = next;
         } else if (mNextSectionVideo != null && !getVideo().isShuffled) {
             result = mNextSectionVideo;
-        } else if (getVideo().nextMediaItem != null) {
+        } else if (getVideo().nextMediaItem != null
+                && (!getVideo().isShorts || getVideo().nextMediaItem.isShorts())) {
             result = Video.from(getVideo().nextMediaItem);
         }
 
@@ -1259,9 +1260,10 @@ public class SuggestionsController extends BasePlayerController {
         boolean found = false;
 
         for (Video current : videos) {
-            // NEWTUBE(shorts): the phone has no Shorts - autoplay through a playlist skips them
-            // the way its queue card leaves them out.
-            if (found && current.hasVideo() && !current.isUpcoming && !(PhoneUi.isEnabled() && current.isShorts)) {
+            // NEWTUBE(shorts): autoplay through a regular playlist skips Shorts on phone,
+            // while playing a Short advances to the next Short in its Shorts group.
+            if (found && current.hasVideo() && !current.isUpcoming
+                    && (video.isShorts || !(PhoneUi.isEnabled() && current.isShorts))) {
                 mNextRetryCount = 0;
                 mNextSectionVideo = current;
                 getPlayer().setNextTitle(mNextSectionVideo);

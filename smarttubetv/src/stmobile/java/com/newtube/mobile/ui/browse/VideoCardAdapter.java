@@ -41,6 +41,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     private static final int VIEW_TYPE_VIDEO = 0;
     /** Channel result row (round avatar + name + subs) — e.g. channels in search results. */
     private static final int VIEW_TYPE_CHANNEL = 1;
+    /** Vertical 2-column YouTube Shorts card (9:15 portrait with overlaid title). */
+    private static final int VIEW_TYPE_SHORTS = 2;
 
     public interface OnVideoClickListener {
         void onVideoClick(Video video);
@@ -61,6 +63,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     private OnVideoClickListener mChannelClickListener;
     /** Inline quick Watch Later bookmark action on feed cards. */
     private OnVideoClickListener mQuickSaveListener;
+    private boolean mShortsMode;
     private final java.util.Set<String> mSavedVideoIds = new java.util.HashSet<>();
     /** Held here; ChannelAvatars holds it weakly, so it goes away with this adapter. */
     private final ChannelAvatars.Listener mAvatarListener = this::onAvatarsChanged;
@@ -97,7 +100,19 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         // (videoId/playlistId null + a VL... channelId — the standard shape of the user
         // Playlists section): those must stay thumbnail cards, not round-avatar channel rows.
         Video item = getItem(position);
-        return item.isChannel() && !item.isPlaylistAsChannel() ? VIEW_TYPE_CHANNEL : VIEW_TYPE_VIDEO;
+        if (item.isChannel() && !item.isPlaylistAsChannel()) {
+            return VIEW_TYPE_CHANNEL;
+        }
+        return mShortsMode ? VIEW_TYPE_SHORTS : VIEW_TYPE_VIDEO;
+    }
+
+    public void setShortsMode(boolean shortsMode) {
+        if (mShortsMode != shortsMode) {
+            mShortsMode = shortsMode;
+            if (getItemCount() > 0) {
+                notifyDataSetChanged();
+            }
+        }
     }
 
     /**
@@ -173,6 +188,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         if (viewType == VIEW_TYPE_CHANNEL) {
             return new ChannelViewHolder(inflater.inflate(R.layout.item_mobile_channel_card, parent, false), mClickListener);
+        }
+        if (viewType == VIEW_TYPE_SHORTS) {
+            return new VideoViewHolder(inflater.inflate(R.layout.item_shorts_card, parent, false), mClickListener);
         }
         return new VideoViewHolder(inflater.inflate(R.layout.item_video_card, parent, false), mClickListener);
     }
@@ -410,6 +428,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         }
 
         private void bindBadge(Context context, Video video) {
+            if (mBadge == null) {
+                return;
+            }
             String badgeText;
             if (video.hasNewContent) {
                 badgeText = context.getString(R.string.badge_new_content);
@@ -441,6 +462,9 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         }
 
         private void bindProgress(Video video) {
+            if (mWatchProgress == null) {
+                return;
+            }
             // Count progress that's very close to zero (e.g. user closed the video immediately).
             int progress = video.percentWatched > 0 && video.percentWatched < 1 ? 1 : Math.round(video.percentWatched);
 
@@ -479,14 +503,25 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
          * size, transformation and decode format) and the card binds it with no network wait and
          * no fade.
          */
+        private static int shortsThumbWidth(Context context) {
+            return Math.max(1, thumbWidth(context) / 2);
+        }
+
+        private static int shortsThumbHeight(Context context) {
+            return shortsThumbWidth(context) * 15 / 9;
+        }
+
         public static com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> thumbnailRequest(
                 com.bumptech.glide.RequestManager glide, Context context, Video video) {
-            int w = thumbWidth(context);
+            boolean isShorts = video != null && video.isShorts;
+            int w = isShorts ? shortsThumbWidth(context) : thumbWidth(context);
+            int h = isShorts ? shortsThumbHeight(context) : sThumbH;
+            DecodeFormat format = isShorts ? DecodeFormat.PREFER_ARGB_8888 : DecodeFormat.PREFER_RGB_565;
             return glide
                     .load(thumbnailUrl(context, video))
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .format(DecodeFormat.PREFER_RGB_565)
-                    .override(w, sThumbH)
+                    .format(format)
+                    .override(w, h)
                     .centerCrop();
         }
 
@@ -494,6 +529,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             // NEWTUBE(ux): entries saved without an image (local history, link opens) get the
             // i.ytimg.com fallback here, so the preloader and the bind ask for the same URL.
             com.newtube.mobile.ui.common.LocalThumbnails.fill(video);
+            if (video != null && video.isShorts
+                    && video.bgImageUrl != null && !video.bgImageUrl.isEmpty()) {
+                return video.bgImageUrl;
+            }
             return ClickbaitRemover.updateThumbnail(video, MainUIData.instance(context).getThumbQuality());
         }
 
@@ -501,7 +540,10 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             String thumbnailUrl = thumbnailUrl(context, video);
             mBoundThumbUrl = thumbnailUrl;
 
-            int w = thumbWidth(context);
+            boolean isShorts = video != null && video.isShorts;
+            int w = isShorts ? shortsThumbWidth(context) : thumbWidth(context);
+            int h = isShorts ? shortsThumbHeight(context) : sThumbH;
+            DecodeFormat format = isShorts ? DecodeFormat.PREFER_ARGB_8888 : DecodeFormat.PREFER_RGB_565;
             com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> request =
                     thumbnailRequest(Glide.with(context), context, video)
                     // Network loads fade in over the placeholder-colored card instead of popping;
@@ -520,8 +562,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             if (fallbackUrl != null && !fallbackUrl.equals(thumbnailUrl)) {
                 request = request.error(Glide.with(context)
                         .load(fallbackUrl)
-                        .format(DecodeFormat.PREFER_RGB_565)
-                        .override(w, sThumbH)
+                        .format(format)
+                        .override(w, h)
                         .centerCrop());
             }
 
