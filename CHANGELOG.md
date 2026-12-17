@@ -2,6 +2,14 @@
 
 All notable changes to **iTube**.
 
+## 1.17.2 — 2026-12-18
+
+### Changed & Added
+- **Shorts tab & vertical cards:** Added Shorts to the bottom navigation bar with a 2-column vertical card grid and dedicated Shorts navigation icons.
+- **Shorts playback & swipe gestures:** Added vertical swipe navigation between Shorts, automatic fullscreen orientation for Shorts, and Shorts-aware next/autoplay progression.
+- **You tab top bar:** Added the `Accounts` selector pill and Settings button to the You tab header.
+- **Gaming tab fix:** Updated the Gaming feed browse ID so the Gaming category loads properly.
+
 ## 1.17.1 — 2026-12-01
 
 ### Changed & Added
