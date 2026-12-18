@@ -23,6 +23,7 @@ import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Rational;
 import android.util.SparseIntArray;
@@ -496,6 +497,14 @@ public class MobilePlaybackActivity extends MobileActivity
         setupControls();
         setupWatchContent();
 
+        mPresenter = PlaybackPresenter.instance(this);
+        if (isShortVideo(mPresenter.getVideo())
+                && getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT) {
+            mAutoShortsFullscreen = true;
+            mLayoutOverride = Configuration.ORIENTATION_LANDSCAPE;
+            mLayoutOverrideBase = Configuration.ORIENTATION_PORTRAIT;
+        }
+
         int orientation = layoutOrientation();
         applyWatchLayoutForOrientation(orientation);
         applySystemBarsForOrientation(orientation);
@@ -506,7 +515,6 @@ public class MobilePlaybackActivity extends MobileActivity
         // player, then call onViewInitialized() to (re-)init all 11 playback controllers.
         // NEWTUBE(media3): the engine behind this activity is androidx.media3; the controller
         // mirrors ExoPlayerController's surface, so everything below it is unchanged.
-        mPresenter = PlaybackPresenter.instance(this);
         mPlayerInitializer = new Media3PlayerInitializer(this);
         mExoPlayerController = new Media3PlayerController(this, mPresenter);
 
@@ -5080,6 +5088,9 @@ public class MobilePlaybackActivity extends MobileActivity
         mNewVideoStill = true;
         armStillForReady(); // the OLD stream is still READY; wait for the new one
         mStillAwaitFrame = false;
+        boolean shortVideo = isShortVideo(item);
+        mVideoStill.setScaleType(shortVideo
+                ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_XY);
         android.graphics.drawable.Drawable seed = takeStillSeed(item.videoId);
         mVideoStill.animate().cancel();
         mVideoStill.setImageDrawable(seed); // the seed, or solid black, until the thumbnail lands
@@ -5090,20 +5101,32 @@ public class MobilePlaybackActivity extends MobileActivity
         // first frame renders (see holdImageRequests).
         holdImageRequests();
 
-        // NEWTUBE(net): the CARD thumbnail, not getBackgroundUrl(). That one is the maxres still
-        // (108-180 KB) and was fetched fresh on every open, straight into the critical path next to
-        // /player and the first media chunks - to fill a ~190dp box that cannot show the detail. The
-        // card image is normally already in Glide's cache (the feed/related row that was tapped just
-        // drew it), so this usually resolves without touching the network at all.
-        // Loaded through the APPLICATION request manager on purpose: the activity-scoped one is what
-        // holdImageRequests() pauses, and the still is the one image that must not be held back.
-        // NEWTUBE(net): and it must cost ZERO bytes, from either entry point. Whichever row was
-        // tapped already drew this video's thumbnail, but the feed draws a full-width rendition
-        // while a related row now draws a narrow one - so asking for one fixed size would put a
-        // fresh ~114 KB download in the critical path for half of all opens. Ask for the wide one
-        // FROM CACHE ONLY and let the narrow one (also cached, by the related row) serve the miss.
         String thumb = ClickbaitRemover.updateThumbnail(item, MainUIData.instance(this).getThumbQuality());
-        if (thumb != null && !isFinishing() && !isDestroyed()) {
+        if (shortVideo && item.bgImageUrl != null && !item.bgImageUrl.isEmpty()) {
+            ensureStillSize();
+            int shortsW = Math.max(1, mStillW / 2);
+            int shortsH = shortsW * 15 / 9;
+            Glide.with(getApplicationContext())
+                    .load(item.bgImageUrl)
+                    .onlyRetrieveFromCache(true)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .format(DecodeFormat.PREFER_ARGB_8888)
+                    .override(shortsW, shortsH)
+                    .centerCrop()
+                    .placeholder(seed)
+                    .error(thumb != null
+                            ? Glide.with(getApplicationContext())
+                                    .load(thumb)
+                                    .onlyRetrieveFromCache(true)
+                                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                                    .format(DecodeFormat.PREFER_RGB_565)
+                                    .override(mStillW, mStillH)
+                                    .centerCrop()
+                                    .placeholder(seed)
+                                    .error(seed)
+                            : Glide.with(getApplicationContext()).load(seed))
+                    .into(mVideoStill);
+        } else if (thumb != null && !isFinishing() && !isDestroyed()) {
             ensureStillSize();
             String narrow = ClickbaitRemover.fitThumbnail(thumb, getResources().getDimensionPixelSize(
                     R.dimen.mobile_watch_related_thumb_width));
@@ -5189,6 +5212,10 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         mStillAwaitReady = false;
         mStillAwaitFrame = true;
+        if (mVideoStill != null) {
+            mVideoStill.setScaleType(isShortVideo(getVideo())
+                    ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_XY);
+        }
         mVideoStill.animate().cancel();
         mVideoStill.setImageBitmap(frame);
         mVideoStill.setAlpha(1f);
@@ -5305,9 +5332,14 @@ public class MobilePlaybackActivity extends MobileActivity
     private static final int SWIPE_SEEK = 6;
     private static final int SWIPE_SHORTS_NEXT = 7;
     private static final int SWIPE_SHORTS_PREV = 8;
-    private static final float SHORTS_SWIPE_DRAG_FACTOR = 0.35f;
-    private static final float SHORTS_SWIPE_DISTANCE_DP = 48f;
-    private static final float SHORTS_SWIPE_VELOCITY_DP = 500f;
+    private static final float SHORTS_SWIPE_DRAG_FACTOR = 0.85f;
+    private static final float SHORTS_SWIPE_BOUNDARY_FACTOR = 0.22f;
+    private static final float SHORTS_SWIPE_DISTANCE_DP = 56f;
+    private static final float SHORTS_SWIPE_VELOCITY_DP = 450f;
+    private static final long SHORTS_SLIDE_OUT_MS = 110;
+    private static final long SHORTS_SLIDE_IN_MS = 190;
+    private int mPendingShortsSlideDir;
+    private boolean mShortsSlideOutRunning;
     /**
      * Fullscreen: this share of the screen on the left (brightness) and the right (volume) - the
      * zones of ReVanced's swipe controls, which most people who swipe on YouTube learned them from.
@@ -5349,6 +5381,13 @@ public class MobilePlaybackActivity extends MobileActivity
             return beginSeekSwipe(downRawX + dx);
         }
         if (isShortsSwipeMode()) {
+            if (mVideoArea != null) {
+                mVideoArea.animate().cancel();
+                mVideoArea.setAlpha(1f);
+            }
+            mShortsSlideOutRunning = false;
+            mPendingShortsSlideDir = 0;
+            hideControls();
             return direction == PlayerContainerLayout.UP ? SWIPE_SHORTS_NEXT : SWIPE_SHORTS_PREV;
         }
         if (!isLandscape()) {
@@ -5391,8 +5430,16 @@ public class MobilePlaybackActivity extends MobileActivity
             case SWIPE_SHORTS_NEXT:
             case SWIPE_SHORTS_PREV:
                 if (mVideoArea != null) {
-                    float drag = swipe == SWIPE_SHORTS_NEXT ? Math.min(0f, dy) : Math.max(0f, dy);
-                    mVideoArea.setTranslationY(drag * SHORTS_SWIPE_DRAG_FACTOR);
+                    boolean next = swipe == SWIPE_SHORTS_NEXT;
+                    float drag = next ? Math.min(0f, dy) : Math.max(0f, dy);
+                    boolean hasTarget = canNavigateShort(next);
+                    float factor = hasTarget ? SHORTS_SWIPE_DRAG_FACTOR : SHORTS_SWIPE_BOUNDARY_FACTOR;
+                    mVideoArea.setTranslationY(drag * factor);
+                    if (hasTarget) {
+                        float height = Math.max(1f, mVideoArea.getHeight());
+                        float fade = Math.min(0.35f, Math.abs(drag) / height * 0.5f);
+                        mVideoArea.setAlpha(1f - fade);
+                    }
                 }
                 break;
             default:
@@ -5465,23 +5512,78 @@ public class MobilePlaybackActivity extends MobileActivity
         return mAutoShortsFullscreen || isShortVideo(getVideo());
     }
 
+    private boolean canNavigateShort(boolean next) {
+        return mPresenter != null && (next ? mPresenter.hasNext() : mPresenter.hasPrevious());
+    }
+
     private void resetShortsSwipeTranslation() {
+        mPendingShortsSlideDir = 0;
+        mShortsSlideOutRunning = false;
         if (mVideoArea != null) {
-            mVideoArea.animate().translationY(0f).setDuration(150).start();
+            mVideoArea.animate().cancel();
+            mVideoArea.animate()
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(180)
+                    .setInterpolator(Motion.EMPHASIZED)
+                    .start();
         }
     }
 
+    private void startShortsIncomingSlide(int dir) {
+        if (mVideoArea == null || dir == 0) {
+            return;
+        }
+        mPendingShortsSlideDir = 0;
+        float offset = Math.max(dp(96), mVideoArea.getHeight() * 0.18f) * dir;
+        mVideoArea.animate().cancel();
+        mVideoArea.setTranslationY(offset);
+        mVideoArea.setAlpha(0f);
+        mVideoArea.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(SHORTS_SLIDE_IN_MS)
+                .setInterpolator(Motion.EMPHASIZED)
+                .start();
+    }
+
     private void handleShortsSwipeReleased(boolean next, float dy, float yVelocity) {
-        resetShortsSwipeTranslation();
         float density = getResources().getDisplayMetrics().density;
         float distPx = SHORTS_SWIPE_DISTANCE_DP * density;
         float velPx = SHORTS_SWIPE_VELOCITY_DP * density;
         boolean triggered = next
                 ? (-dy >= distPx || -yVelocity >= velPx)
                 : (dy >= distPx || yVelocity >= velPx);
-        if (!triggered || mPresenter == null) {
+        if (!triggered || !canNavigateShort(next) || mPresenter == null) {
+            resetShortsSwipeTranslation();
             return;
         }
+        final int dir = next ? 1 : -1;
+        mPendingShortsSlideDir = dir;
+        if (mVideoArea == null) {
+            mPendingShortsSlideDir = 0;
+            if (next) {
+                mPresenter.onNextClicked();
+            } else {
+                mPresenter.onPreviousClicked();
+            }
+            return;
+        }
+        mShortsSlideOutRunning = true;
+        float exitOffset = Math.max(dp(120), mVideoArea.getHeight() * 0.22f) * -dir;
+        mVideoArea.animate().cancel();
+        mVideoArea.animate()
+                .translationY(exitOffset)
+                .alpha(0f)
+                .setDuration(SHORTS_SLIDE_OUT_MS)
+                .setInterpolator(Motion.STANDARD_ACCELERATE)
+                .withEndAction(() -> {
+                    mShortsSlideOutRunning = false;
+                    if (!isFinishing() && !isDestroyed()) {
+                        startShortsIncomingSlide(dir);
+                    }
+                })
+                .start();
         if (next) {
             mPresenter.onNextClicked();
         } else {
@@ -5821,6 +5923,17 @@ public class MobilePlaybackActivity extends MobileActivity
                 ? (float) sourceBounds.width() / video.width() : 1f;
         mMorphScaleY = video.height() > 0
                 ? (float) sourceBounds.height() / video.height() : mMorphScaleX;
+        if (isShortVideo(getVideo()) && video.width() > 0 && video.height() > 0) {
+            // Preserve the vertical card aspect ratio rather than squashing a 9:15 Short into 9:20.
+            float uniform = Math.max(mMorphScaleX, mMorphScaleY);
+            mMorphScaleX = uniform;
+            mMorphScaleY = uniform;
+            float sourceCenterX = sourceLeft + sourceBounds.width() * 0.5f;
+            float sourceCenterY = sourceTop + sourceBounds.height() * 0.5f;
+            mMorphTx = sourceCenterX - video.width() * uniform * 0.5f - video.left;
+            mMorphTy = sourceCenterY - video.height() * uniform * 0.5f - video.top;
+            return;
+        }
         mMorphTx = sourceLeft - video.left;
         mMorphTy = sourceTop - video.top;
     }
@@ -9010,7 +9123,8 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private static boolean isShortVideo(Video item) {
         return item != null && (item.isShorts
-                || com.newtube.mobile.ui.common.ShortsFilter.isShort(item));
+                || com.newtube.mobile.ui.common.ShortsFilter.isShort(item)
+                || item.belongsToShorts());
     }
 
     private void applyShortsFullscreenForVideo(Video item) {
@@ -9018,8 +9132,9 @@ public class MobilePlaybackActivity extends MobileActivity
             return;
         }
         if (isShortVideo(item)) {
-            if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT) {
-                mAutoShortsFullscreen = true;
+            mAutoShortsFullscreen = true;
+            if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT
+                    && mLayoutOverride != Configuration.ORIENTATION_LANDSCAPE) {
                 setLayoutOverride(Configuration.ORIENTATION_LANDSCAPE);
             }
         } else if (mAutoShortsFullscreen) {
@@ -9062,7 +9177,17 @@ public class MobilePlaybackActivity extends MobileActivity
 
         if (!sameVideo) {
             final Video nextVideo = item;
-            runOnUiThread(() -> applyShortsFullscreenForVideo(nextVideo));
+            Runnable apply = () -> {
+                applyShortsFullscreenForVideo(nextVideo);
+                if (mPendingShortsSlideDir != 0 && !mShortsSlideOutRunning) {
+                    startShortsIncomingSlide(mPendingShortsSlideDir);
+                }
+            };
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                apply.run();
+            } else {
+                runOnUiThread(apply);
+            }
         }
 
         // LOADING STILL: a DIFFERENT video was just set on this (reused) view. The texture still

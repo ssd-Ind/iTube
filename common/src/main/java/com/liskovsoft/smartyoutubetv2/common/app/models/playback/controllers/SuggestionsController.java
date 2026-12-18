@@ -279,6 +279,10 @@ public class SuggestionsController extends BasePlayerController {
         //mCurrentGroup = video.getGroup(); // disable garbage collected
         //appendNextSectionVideoIfNeeded(video); // ConcurrentModificationException error
 
+        if (isShortVideo(video)) {
+            updateNextShortFromGroup(video);
+        }
+
         // NEWTUBE(mobile): kick the metadata fetch NOW, in parallel with the format fetch and
         // engine load, instead of waiting for onVideoLoaded. See sEagerSuggestionsEnabled docs.
         // mMediaItemService null = onInit hasn't run yet, i.e. this is a COLD open (the playback
@@ -728,20 +732,46 @@ public class SuggestionsController extends BasePlayerController {
             return null;
         }
 
+        Video current = getVideo();
         Video result = null;
         Video next = Playlist.instance().getNext();
 
-        if (next != null) {
+        if (next != null && (!isShortVideo(current) || isShortVideo(next))) {
             next.fromQueue = true;
             result = next;
-        } else if (mNextSectionVideo != null && !getVideo().isShuffled) {
+        } else if (mNextSectionVideo != null && !current.isShuffled) {
             result = mNextSectionVideo;
-        } else if (getVideo().nextMediaItem != null
-                && (!getVideo().isShorts || getVideo().nextMediaItem.isShorts())) {
-            result = Video.from(getVideo().nextMediaItem);
+        } else if (isShortVideo(current)) {
+            result = findNextShortInGroup(current);
+            if (result == null && current.nextMediaItem != null && current.nextMediaItem.isShorts()) {
+                result = Video.from(current.nextMediaItem);
+            }
+        } else if (current.nextMediaItem != null) {
+            result = Video.from(current.nextMediaItem);
         }
 
         return result;
+    }
+
+    /** Side-effect-free check whether {@link #getNext()} has a target video. */
+    public boolean hasNext() {
+        if (getPlayer() == null || getVideo() == null) {
+            return false;
+        }
+
+        Video current = getVideo();
+        Video next = Playlist.instance().getNext();
+        if (next != null && (!isShortVideo(current) || isShortVideo(next))) {
+            return true;
+        }
+        if (mNextSectionVideo != null && !current.isShuffled) {
+            return true;
+        }
+        if (isShortVideo(current)) {
+            return findNextShortInGroup(current) != null
+                    || (current.nextMediaItem != null && current.nextMediaItem.isShorts());
+        }
+        return current.nextMediaItem != null;
     }
 
     public Video getPrevious() {
@@ -754,7 +784,7 @@ public class SuggestionsController extends BasePlayerController {
         if (result == null) {
             Video previous = Playlist.instance().getPrevious();
 
-            if (previous != null) {
+            if (previous != null && (!isShortVideo(getVideo()) || isShortVideo(previous))) {
                 previous.fromQueue = true;
                 result = previous;
             }
@@ -772,13 +802,22 @@ public class SuggestionsController extends BasePlayerController {
             return false;
         }
 
-        return getPreviousFromGroup(getVideo()) != null || Playlist.instance().getPrevious() != null;
+        if (getPreviousFromGroup(getVideo()) != null) {
+            return true;
+        }
+        Video previous = Playlist.instance().getPrevious();
+        return previous != null && (!isShortVideo(getVideo()) || isShortVideo(previous));
+    }
+
+    private static boolean isShortVideo(Video video) {
+        return video != null && (video.isShorts || video.belongsToShorts());
     }
 
     private Video getPreviousFromGroup(Video current) {
         Video result = null;
 
         if (current != null) {
+            boolean shortCurrent = isShortVideo(current);
             VideoGroup group = current.getGroup();
 
             if (group != null && !group.isEmpty()) {
@@ -790,7 +829,7 @@ public class SuggestionsController extends BasePlayerController {
                         break;
                     }
 
-                    if (item.hasVideo() && !item.isUpcoming) {
+                    if (item.hasVideo() && !item.isUpcoming && (!shortCurrent || isShortVideo(item))) {
                         previous = item;
                     }
                 }
@@ -1109,6 +1148,11 @@ public class SuggestionsController extends BasePlayerController {
             return;
         }
 
+        if (isShortVideo(video)) {
+            updateNextShortFromGroup(video);
+            return;
+        }
+
         if (!video.isSectionPlaylistEnabled(getContext())) {
             // Important fix. Gives priority to playlist or suggestion.
             mNextSectionVideo = null;
@@ -1117,6 +1161,79 @@ public class SuggestionsController extends BasePlayerController {
 
         getPlayer().updateSuggestions(video.getGroup());
         focusAndContinueIfNeeded(video.getGroup(), () -> findNextSectionVideoIfNeeded(video));
+    }
+
+    private Video findNextShortInGroup(Video video) {
+        if (!isShortVideo(video)) {
+            return null;
+        }
+        VideoGroup group = video.getGroup();
+        if (group == null || group.isEmpty()) {
+            return null;
+        }
+        boolean found = false;
+        for (Video current : group.getVideos()) {
+            if (found && current.hasVideo() && !current.isUpcoming && isShortVideo(current)) {
+                return current;
+            }
+            if (current.equals(video)) {
+                found = true;
+            }
+        }
+        return null;
+    }
+
+    private void updateNextShortFromGroup(Video video) {
+        if (video == null) {
+            return;
+        }
+        Video nextShort = findNextShortInGroup(video);
+        if (nextShort != null) {
+            mNextRetryCount = 0;
+            mNextSectionVideo = nextShort;
+            if (getPlayer() != null) {
+                getPlayer().setNextTitle(mNextSectionVideo);
+            }
+        }
+        VideoGroup group = video.getGroup();
+        if (group == null || group.getMediaGroup() == null) {
+            return;
+        }
+        List<Video> videos = group.getVideos();
+        int idx = videos.indexOf(video);
+        // Proactively fetch the next Shorts page when within 3 items of the end (or when empty).
+        if (nextShort == null || (idx >= 0 && videos.size() - 1 - idx <= 3)) {
+            if (mNextRetryCount == 0) {
+                mNextRetryCount++;
+                continueShortsGroup(group, video);
+            }
+        }
+    }
+
+    private void continueShortsGroup(VideoGroup group, Video currentVideo) {
+        if (group == null || group.getMediaGroup() == null) {
+            return;
+        }
+        Disposable continueAction = contentService().continueGroupObserve(group.getMediaGroup())
+                .subscribe(
+                        continueMediaGroup -> {
+                            VideoGroup updated = VideoGroup.from(group, continueMediaGroup);
+                            if (getVideo() != null && getVideo().equals(currentVideo)) {
+                                Video nextShort = findNextShortInGroup(currentVideo);
+                                if (nextShort != null) {
+                                    mNextSectionVideo = nextShort;
+                                    if (getPlayer() != null) {
+                                        getPlayer().setNextTitle(mNextSectionVideo);
+                                    }
+                                }
+                            }
+                            if (updated.isEmpty()) {
+                                mNextRetryCount = 0;
+                            }
+                        },
+                        error -> Log.e(TAG, "continueShortsGroup error: %s", error.getMessage())
+                );
+        mActions.add(continueAction);
     }
 
     private void markAsQueueIfNeeded(Video item) {

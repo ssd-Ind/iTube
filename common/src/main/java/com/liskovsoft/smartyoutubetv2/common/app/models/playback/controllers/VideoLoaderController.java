@@ -252,6 +252,8 @@ public class VideoLoaderController extends BasePlayerController {
         Video previous = mSuggestionsController.getPrevious();
         if (previous != null) {
             previous.fromPrevious = true; // NEWTUBE(prev-resume): resume where the user left it
+        } else if (isShortVideo(getVideo())) {
+            return;
         }
         openVideoInt(previous);
 
@@ -269,7 +271,7 @@ public class VideoLoaderController extends BasePlayerController {
 
         if (next != null) {
             openVideoInt(next);
-        } else {
+        } else if (!isShortVideo(getVideo())) {
             waitMetadataSync(getVideo(), true);
         }
 
@@ -366,14 +368,20 @@ public class VideoLoaderController extends BasePlayerController {
         scheduleNextPrefetch();
     }
 
+    private static boolean isShortVideo(Video video) {
+        return video != null && (video.isShorts || video.belongsToShorts());
+    }
+
     private void scheduleNextPrefetch() {
         Utils.removeCallbacks(mNextPrefetchDue);
         PlaybackView player = getPlayer();
         if (player == null || getVideo() == null || getVideo().isLive || !player.isPlaying()) {
             return;
         }
-        long delayMs = NextPrefetchPolicy.delayUntilDueMs(player.getDurationMs(),
-                player.getPositionMs(), player.getSpeed(), playedWallMs());
+        long delayMs = isShortVideo(getVideo())
+                ? 0
+                : NextPrefetchPolicy.delayUntilDueMs(player.getDurationMs(),
+                        player.getPositionMs(), player.getSpeed(), playedWallMs());
         if (delayMs == NextPrefetchPolicy.NEVER) {
             return;
         }
@@ -449,9 +457,10 @@ public class VideoLoaderController extends BasePlayerController {
             return;
         }
 
-        if (current.nextMediaItem != null) {
+        boolean isShort = isShortVideo(current);
+        if (current.nextMediaItem != null && (!isShort || current.nextMediaItem.isShorts())) {
             openVideoInt(Video.from(current.nextMediaItem));
-        } else if (!current.isSynced) { // Maybe there's nothing left. E.g. when casting from phone
+        } else if (!current.isSynced && !isShort) { // Maybe there's nothing left. E.g. when casting from phone
             // Wait in a loop while suggestions have been loaded...
             if (showLoadingMsg) {
                 MessageHelpers.showMessage(getContext(), R.string.wait_data_loading);
@@ -1064,14 +1073,16 @@ public class VideoLoaderController extends BasePlayerController {
             return; // paused near the end = user browsing, don't burn a request
         }
 
+        boolean isShort = isShortVideo(getVideo());
         int playbackMode = getPlaybackMode();
-        if (playbackMode != PlayerConstants.PLAYBACK_MODE_ALL
+        if (!isShort
+                && playbackMode != PlayerConstants.PLAYBACK_MODE_ALL
                 && playbackMode != PlayerConstants.PLAYBACK_MODE_SHUFFLE
                 && playbackMode != PlayerConstants.PLAYBACK_MODE_LIST) {
             return; // autoplay-next is off for this mode
         }
 
-        if (NextPrefetchPolicy.isDue(getPlayer().getDurationMs(), getPlayer().getPositionMs(),
+        if (isShort || NextPrefetchPolicy.isDue(getPlayer().getDurationMs(), getPlayer().getPositionMs(),
                 getPlayer().getSpeed(), playedWallMs())) {
             // NEWTUBE(prepare-stash): once the next video's info lands, also pre-build its
             // MediaSource (the MPD XML gen+parse the open path would otherwise pay) - but ONLY

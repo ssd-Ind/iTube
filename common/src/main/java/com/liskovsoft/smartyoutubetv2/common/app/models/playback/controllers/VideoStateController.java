@@ -86,6 +86,12 @@ public class VideoStateController extends BasePlayerController {
             return false;
         }
 
+        Video current = getVideo();
+        if (current != null && (current.isShorts || current.belongsToShorts()) && hasPrevious()) {
+            // Shorts swipe-down always goes directly to the previous Short instead of restarting.
+            return false;
+        }
+
         // NEWTUBE(prev-restart): seek to the start on prev, but only once the user has watched
         // this video for a while since it (re)started - see PreviousRestartGate. The raw position
         // alone kept restarting a video whose intro SponsorBlock skips past the threshold.

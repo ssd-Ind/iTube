@@ -434,6 +434,16 @@ public class PlaybackPresenter extends BasePresenter<PlaybackView> implements Pl
         return chainProcess(PlayerEventListener::onNextClicked);
     }
 
+    public boolean hasPrevious() {
+        SuggestionsController suggestions = getController(SuggestionsController.class);
+        return suggestions != null && suggestions.hasPrevious();
+    }
+
+    public boolean hasNext() {
+        SuggestionsController suggestions = getController(SuggestionsController.class);
+        return suggestions != null && suggestions.hasNext();
+    }
+
     @Override
     public void onTrackSelected(FormatItem track) {
         process(listener -> listener.onTrackSelected(track));
