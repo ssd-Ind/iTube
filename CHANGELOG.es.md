@@ -2,6 +2,13 @@
 
 Cambios destacados de **iTube**.
 
+## 1.17.3 — 2026-12-18
+
+### Correcciones y mejoras
+- **Navegación por gestos en Shorts:** Corregido el salto al Short anterior y siguiente en el feed de Shorts (con paginación automática al final) evitando que los gestos devuelvan al modo en ventana.
+- **Carga más rápida de Shorts:** Precarga inmediata del siguiente Short y de su fuente DASH incluso con el bucle de Shorts activo, junto con miniaturas verticales en caché.
+- **Animaciones de reproducción en Shorts:** Eliminado el destello inicial de la página de reproducción, conservada la proporción vertical en la apertura y añadidas transiciones direccionales entre Shorts.
+
 ## 1.17.2 — 2026-12-18
 
 ### Cambios y novedades

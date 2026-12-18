@@ -2,6 +2,13 @@
 
 All notable changes to **iTube**.
 
+## 1.17.3 — 2026-12-18
+
+### Fixed & Improved
+- **Shorts swipe navigation:** Fixed jumping to previous and next Shorts across the Shorts feed (including auto-paginating at the end of loaded Shorts) and prevented swipes from dropping back into windowed playback.
+- **Faster Shorts loading:** Enabled immediate next-Short format and DASH source prefetching even with Loop Shorts active, plus cached vertical loading stills.
+- **Shorts playback animations:** Removed the initial portrait watch-page flash, preserved vertical aspect during the open morph, and added directional slide transitions between Shorts.
+
 ## 1.17.2 — 2026-12-18
 
 ### Changed & Added
